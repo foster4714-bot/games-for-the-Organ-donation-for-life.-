@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Immune Defenders: Organ Battle</title>
+<style>
+  body { font-family: Arial, sans-serif; text-align: center; background: #f0f8ff; }
+  .battle, #organSelection { margin-top: 20px; }
+  .battle { display: none; }
+  .health { margin: 10px 0; font-weight: bold; }
+  button { padding: 10px 20px; margin: 5px; font-size: 16px; cursor: pointer; }
+  button:disabled { background-color: #999; cursor: not-allowed; }
+  #log { margin-top: 20px; height: 200px; overflow-y: auto; border: 1px solid #ccc; padding: 10px; background: #fff; text-align: left; max-width: 600px; margin-left: auto; margin-right: auto; }
+  .icon { font-size: 2rem; vertical-align: middle; margin-right: 10px; }
+</style>
+</head>
+<body>
+
+<h1>Immune Defenders: Organ Battle</h1>
+
+<div id="organSelection">
+  <p>Choose your organ:</p>
+  <button onclick="chooseOrgan('Eye')">👁 Eye</button>
+  <button onclick="chooseOrgan('Lung')">🫁 Lung</button>
+  <button onclick="chooseOrgan('Heart')">❤️ Heart</button>
+  <button onclick="chooseOrgan('Brain')">🧠 Brain</button>
+  <button onclick="chooseOrgan('Kidney')">🫀 Kidney</button>
+  <button onclick="chooseOrgan('Stomach')">🥘 Stomach</button>
+  <button onclick="chooseOrgan('Skin')">🩹 Skin</button>
+  <button onclick="chooseOrgan('Liver')">🫁 Liver</button>
+</div>
+
+<div class="battle" id="battleDiv">
+  <div>
+    <span id="organIcon" class="icon"></span> Organ: <span id="organName"></span>
+  </div>
+  <div class="health">Organ Health: <span id="organHealth">0</span></div>
+  <div>
+    <span id="enemyIcon" class="icon"></span> <span id="enemyName"></span> Health: <span id="enemyHealth">0</span>
+  </div>
+
+  <div>
+    <button id="attack1Btn" onclick="playerAttack('attack1')">Attack 1</button>
+    <button id="attack2Btn" onclick="playerAttack('attack2')">Strong Attack</button>
+    <button id="attack3Btn" onclick="playerAttack('attack3')">Special / Ability</button>
+    <button id="healBtn" onclick="playerAttack('heal')">Heal</button>
+    <button id="blockBtn" onclick="playerAttack('block')">Block</button>
+  </div>
+
+  <div id="log"></div>
+</div>
+
+<script>
+// --- Helper Functions ---
+function randomInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function didMiss(){return Math.random()<0.2;}
+function logMessage(msg){const log=document.getElementById('log'); log.innerHTML+=msg+'<br>'; log.scrollTop=log.scrollHeight;}
+
+// --- Organ Class ---
+class Organ{
+  constructor(name,hp,attack1,attack2,special,defenseValue,icon){
+    this.name=name; this.maxHp=hp; this.hp=hp;
+    this.attack1=attack1; this.attack2=attack2; this.special=special;
+    this.defenseValue=defenseValue; this.icon=icon;
+    this._specialCooldown=0; this._strongCooldown=0; this._defenseActive=0;
+  }
+  get isAlive(){return this.hp>0;}
+  get strongReady(){return this._strongCooldown===0;}
+  get specialReady(){return this._specialCooldown===0;}
+  get defense(){return this._defenseActive;}
+  useStrong(){if(!this.strongReady) return false; this._strongCooldown=2; return true;}
+  useSpecial(){if(!this.specialReady) return false; this._specialCooldown=3; return true;}
+  block(){this._defenseActive=this.defenseValue;}
+  reduceCooldowns(){if(this._specialCooldown>0)this._specialCooldown--; if(this._strongCooldown>0)this._strongCooldown--; if(this._defenseActive>0)this._defenseActive--;}
+}
+
+// --- Player Organs ---
+const organs={
+  Eye:new Organ('Eye',80,[10,20],[15,25],'Photon Burst',50,'👁'),
+  Lung:new Organ('Lung',100,[8,18],[12,22],'Breathe Heal',30,'🫁'),
+  Heart:new Organ('Heart',120,[10,20],[15,30],'Double Pulse',40,'❤️'),
+  Brain:new Organ('Brain',90,[6,16],[12,24],'Mind Shock',30,'🧠'),
+  Kidney:new Organ('Kidney',110,[8,18],[14,28],'Detox Blast',30,'🫀'),
+  Stomach:new Organ('Stomach',100,[7,17],[12,22],'Acid Blast',50,'🥘'),
+  Skin:new Organ('Skin',90,[5,15],[10,20],'Solar Beam',30,'🩹'),
+  Liver:new Organ('Liver',100,[7,17],[13,25],'Liver Purge',50,'🫁')
+};
+
+let playerOrgan=null;
+let enemy=null;
+
+// --- Enemies ---
+const enemies={
+  Virus:{name:'Virus',icon:'🦠',hp:140,basic:[12,22],strong:[18,30],heal:[15,25],special:['Infect','Mutate'],specialCooldown:0},
+  Cancer:{name:'Cancer',icon:'🧬',hp:150,basic:[18,28],strong:[25,40],heal:[20,35],special:['Rapid Growth','Aggressive Spread'],specialCooldown:0}
+};
+
+// --- Game Functions ---
+function chooseOrgan(choice){
+  playerOrgan=organs[choice];
+  playerOrgan.hp=playerOrgan.maxHp;
+  enemy=JSON.parse(JSON.stringify(Math.random()<0.5?enemies.Virus:enemies.Cancer));
+
+  document.getElementById('organSelection').style.display='none';
+  document.getElementById('battleDiv').style.display='block';
+  document.getElementById('organName').textContent=playerOrgan.name;
+  document.getElementById('organIcon').textContent=playerOrgan.icon;
+  document.getElementById('enemyName').textContent=enemy.name;
+  document.getElementById('enemyIcon').textContent=enemy.icon;
+
+  updateHealth();
+  logMessage(`You chose ${playerOrgan.name}! Prepare to battle ${enemy.name}!`);
+  updateCooldownButtons();
+}
+
+function updateHealth(){
+  document.getElementById('organHealth').textContent=playerOrgan.hp;
+  document.getElementById('enemyHealth').textContent=enemy.hp;
+}
+
+function checkEnd(){
+  if(playerOrgan.hp<=0){logMessage(`${playerOrgan.name} has been defeated! ${enemy.name} wins!`); disableButtons();}
+  else if(enemy.hp<=0){logMessage(`${enemy.name} has been defeated! ${playerOrgan.name} wins!`); disableButtons();}
+}
+
+function disableButtons(){['attack1Btn','attack2Btn','attack3Btn','healBtn','blockBtn'].forEach(id=>document.getElementById(id).disabled=true);}
+
+function updateCooldownButtons(){
+  const strongBtn=document.getElementById('attack2Btn');
+  strongBtn.textContent=playerOrgan.strongReady?'Strong Attack':`Strong Attack (${playerOrgan._strongCooldown})`;
+  strongBtn.disabled=!playerOrgan.strongReady;
+
+  const specialBtn=document.getElementById('attack3Btn');
+  specialBtn.textContent=playerOrgan.specialReady?'Special / Ability':`Special (${playerOrgan._specialCooldown})`;
+  specialBtn.disabled=!playerOrgan.specialReady;
+}
+
+// --- Player Attack ---
+function playerAttack(type){
+  if(!playerOrgan.isAlive || enemy.hp<=0) return;
+  playerOrgan.reduceCooldowns();
+  let msg='', dmg=0;
+  const hit=!didMiss();
+
+  switch(type){
+    case 'attack1':
+      if(hit){dmg=randomInt(...playerOrgan.attack1); enemy.hp-=dmg; msg=`${playerOrgan.name} uses Attack 1! ${enemy.name} loses ${dmg} HP.`;}
+      else msg=`${playerOrgan.name}'s Attack 1 missed!`; break;
+
+    case 'attack2':
+      if(playerOrgan.strongReady){ if(hit){dmg=randomInt(...playerOrgan.attack2); enemy.hp-=dmg; msg=`${playerOrgan.name} uses Strong Attack! ${enemy.name} loses ${dmg} HP.`; playerOrgan.useStrong();}
+      else msg=`${playerOrgan.name}'s Strong Attack missed!`; }
+      else msg=`Strong Attack is on cooldown!`; break;
+
+    case 'attack3':
+      if(playerOrgan.specialReady){ 
+        if(hit){dmg=randomInt(25,40); enemy.hp-=dmg; msg=`${playerOrgan.name} uses ${playerOrgan.special}! ${enemy.name} loses ${dmg} HP.`; playerOrgan.useSpecial();}
+      } else msg=`Special ability is on cooldown!`; break;
+
+    case 'heal':
+      const healAmt=randomInt(15,30);
+      playerOrgan.hp+=healAmt; if(playerOrgan.hp>playerOrgan.maxHp) playerOrgan.hp=playerOrgan.maxHp;
+      msg=`${playerOrgan.name} heals for ${healAmt} HP!`; break;
+
+    case 'block': playerOrgan.block(); msg=`${playerOrgan.name} blocks! Next enemy attack reduced.`; break;
+  }
+
+  if(enemy.hp<0) enemy.hp=0; if(playerOrgan.hp<0) playerOrgan.hp=0;
+  logMessage(msg); updateHealth(); checkEnd(); updateCooldownButtons();
+  if(enemy.hp>0 && playerOrgan.isAlive) setTimeout(enemyAction,700);
+}
+
+// --- Enemy Action ---
+function enemyAction(){
+  if(enemy.hp<=0 || playerOrgan.hp<=0) return;
+  let choice=Math.random(), msg='', dmg=0;
+
+  if(enemy.specialCooldown>0) enemy.specialCooldown--;
+
+  if(choice<0.35){ // basic
+    if(didMiss()) msg=`${enemy.name} tried basic attack but missed!`;
+    else{dmg=randomInt(...enemy.basic); dmg=Math.floor(dmg*(1-playerOrgan.defense/100)); playerOrgan.hp-=dmg; playerOrgan._defenseActive=0; msg=`${enemy.name} attacks! ${playerOrgan.name} loses ${dmg} HP.`;}
+  } else if(choice<0.6){ // strong
+    if(didMiss()) msg=`${enemy.name} tried strong attack but missed!`;
+    else{dmg=randomInt(...enemy.strong); dmg=Math.floor(dmg*(1-playerOrgan.defense/100)); playerOrgan.hp-=dmg; playerOrgan._defenseActive=0; msg=`${enemy.name} uses strong attack! ${playerOrgan.name} loses ${dmg} HP.`;}
+  } else if(choice<0.8){ // heal
+    const heal=randomInt(...enemy.heal); enemy.hp+=heal; if(enemy.name==='Virus' && enemy.hp>140) enemy.hp=140; if(enemy.name==='Cancer' && enemy.hp>150) enemy.hp=150;
+    msg=`${enemy.name} heals ${heal} HP!`;
+  } else { // special
+    if(enemy.specialCooldown===0){
+      const move=enemy.special[Math.floor(Math.random()*enemy.special.length)]; enemy.specialCooldown=3;
+      if(move==='Infect'){ if(didMiss()) msg=`Virus tried Infect but missed!`; else{ dmg=randomInt(20,35); dmg=Math.floor(dmg*(1-playerOrgan.defense/100)); playerOrgan.hp-=dmg; playerOrgan._defenseActive=0; msg=`Virus uses Infect! ${playerOrgan.name} loses ${dmg} HP!`;}}
+      else if(move==='Mutate'){dmg=randomInt(15,30); enemy.hp-=dmg; msg=`Virus uses Mutate! It backfires and loses ${dmg} HP!`;}
+      else if(move==='Rapid Growth'){const heal=randomInt(30,50); enemy.hp+=heal; if(enemy.hp>150) enemy.hp=150; msg=`Cancer uses Rapid Growth! It heals for ${heal} HP!`;}
+      else if(move==='Aggressive Spread'){if(didMiss()) msg=`Cancer tried Aggressive Spread but missed!`; else{dmg=randomInt(30,55); dmg=Math.floor(dmg*(1-playerOrgan.defense/100)); playerOrgan.hp-=dmg; playerOrgan._defenseActive=0; msg=`Cancer uses Aggressive Spread! ${playerOrgan.name} loses ${dmg} HP!`;}}
+    } else msg=`${enemy.name} tried special but it's on cooldown!`;
+  }
+
+  if(playerOrgan.hp<0) playerOrgan.hp=0; if(enemy.hp<0) enemy.hp=0;
+  logMessage(msg); updateHealth(); checkEnd(); updateCooldownButtons();
+}
+</script>
+
+</body>
+</html>
